@@ -1,0 +1,39 @@
+import asyncio
+
+from motor.motor_asyncio import AsyncIOMotorClient, AsyncIOMotorDatabase
+
+from app.config import settings
+
+client: AsyncIOMotorClient | None = None
+db: AsyncIOMotorDatabase | None = None
+
+
+def get_db() -> AsyncIOMotorDatabase:
+    if db is None:
+        raise RuntimeError("База данных не инициализирована")
+    return db
+
+
+async def connect() -> None:
+    global client, db
+    client = AsyncIOMotorClient(settings.mongo_url)
+    for attempt in range(30):
+        try:
+            await client.admin.command("ping")
+            break
+        except Exception:
+            if attempt == 29:
+                raise RuntimeError("Не удалось подключиться к MongoDB")
+            await asyncio.sleep(1)
+    db = client[settings.db_name]
+    await db.surveys.create_index("created_at")
+    await db.responses.create_index("survey_id")
+    await db.responses.create_index("submitted_at")
+
+
+async def disconnect() -> None:
+    global client, db
+    if client is not None:
+        client.close()
+    client = None
+    db = None

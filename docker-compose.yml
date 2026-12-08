@@ -1,0 +1,39 @@
+services:
+  mongo:
+    image: mongo:7
+    restart: unless-stopped
+    volumes:
+      - mongo_data:/data/db
+    ports:
+      - "27017:27017"
+    healthcheck:
+      test: ["CMD", "mongosh", "--quiet", "--eval", "db.adminCommand('ping').ok"]
+      interval: 5s
+      timeout: 5s
+      retries: 20
+      start_period: 10s
+
+  api:
+    build: ./backend
+    restart: unless-stopped
+    ports:
+      - "8000:8000"
+    environment:
+      MONGO_URL: mongodb://mongo:27017
+      DB_NAME: surveys
+    depends_on:
+      mongo:
+        condition: service_healthy
+
+  reports:
+    build: ./reports
+    restart: unless-stopped
+    ports:
+      - "8001:8001"
+    environment:
+      MAIN_API_URL: http://api:8000
+    depends_on:
+      - api
+
+volumes:
+  mongo_data:
