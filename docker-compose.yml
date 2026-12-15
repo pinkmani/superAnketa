@@ -1,8 +1,12 @@
+# Три контейнера: база, основной сервис и сервис отчётов.
+# api ждёт, пока mongo пройдёт healthcheck. reports ходит в api по имени контейнера.
+
 services:
   mongo:
     image: mongo:7
     restart: unless-stopped
     volumes:
+      # Данные переживают пересоздание контейнера.
       - mongo_data:/data/db
     ports:
       - "27017:27017"
@@ -31,6 +35,7 @@ services:
     ports:
       - "8001:8001"
     environment:
+      # localhost здесь был бы сам контейнер reports, поэтому указано имя сервиса api.
       MAIN_API_URL: http://api:8000
     depends_on:
       - api

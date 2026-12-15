@@ -1,3 +1,5 @@
+"""Операции с анкетами: список, создание, просмотр, изменение и удаление."""
+
 import re
 from datetime import datetime, timezone
 
@@ -23,8 +25,10 @@ async def list_surveys(
         description="true — только анкеты с ответами, false — только без ответов",
     ),
 ) -> list[dict]:
+    """Ищет подстроку без учёта регистра и может оставить только заполненные анкеты."""
     query: dict = {}
     if q and q.strip():
+        # re.escape не даёт символам вроде точки и скобки стать частью регулярного выражения.
         pattern = re.escape(q.strip())
         query["$or"] = [
             {"title": {"$regex": pattern, "$options": "i"}},
@@ -41,6 +45,7 @@ async def list_surveys(
 
 @router.post("", response_model=SurveyOut, status_code=201, summary="Создать анкету")
 async def create_survey(payload: SurveyWrite) -> dict:
+    """Кладёт анкету в коллекцию surveys. Счётчик ответов сначала равен нулю."""
     now = datetime.now(timezone.utc)
     document = {
         "title": payload.title,
@@ -78,6 +83,11 @@ async def get_survey(survey_id: str) -> dict:
     },
 )
 async def update_survey(survey_id: str, payload: SurveyWrite) -> dict:
+    """Название и описание меняются всегда.
+
+    Список вопросов перезаписывается только до первого заполнения. Если ответы
+    уже есть, пришедший список должен совпасть с сохранённым, иначе это 409.
+    """
     database = get_db()
     oid = parse_object_id(survey_id)
     document = await database.surveys.find_one({"_id": oid})
@@ -89,7 +99,6 @@ async def update_survey(survey_id: str, payload: SurveyWrite) -> dict:
         "description": payload.description,
         "updated_at": datetime.now(timezone.utc),
     }
-    # Состав вопросов фиксируется после первого сохранённого ответа.
     if document.get("response_count", 0) > 0:
         if not questions_unchanged(document["questions"], payload.questions):
             raise HTTPException(
@@ -111,6 +120,7 @@ async def update_survey(survey_id: str, payload: SurveyWrite) -> dict:
     responses={404: {"description": "Анкета не найдена"}},
 )
 async def delete_survey(survey_id: str) -> Response:
+    """Удаляет анкету и все документы ответов, которые на неё ссылаются."""
     database = get_db()
     oid = parse_object_id(survey_id)
     document = await database.surveys.find_one({"_id": oid})

@@ -1,3 +1,9 @@
+"""Формы запросов и ответов основного сервиса.
+
+Модели одновременно проверяют JSON и попадают в OpenAPI, поэтому отдельные
+описания полей для Swagger не нужны.
+"""
+
 from datetime import datetime
 from enum import Enum
 
@@ -5,11 +11,15 @@ from pydantic import BaseModel, ConfigDict, Field, field_validator, model_valida
 
 
 class QuestionType(str, Enum):
+    """Два вида вопросов из предметной области."""
+
     text = "text"
     single_choice = "single_choice"
 
 
 class QuestionIn(BaseModel):
+    """Вопрос, который присылает клиент. Идентификатор ему назначает сервер."""
+
     text: str = Field(min_length=1, max_length=500, description="Формулировка вопроса")
     type: QuestionType = Field(description="text — свободный текст, single_choice — один вариант из списка")
     options: list[str] | None = Field(
@@ -27,6 +37,7 @@ class QuestionIn(BaseModel):
 
     @model_validator(mode="after")
     def check_options(self) -> "QuestionIn":
+        """Свободный текст не имеет вариантов, выбор — не меньше двух разных."""
         if self.type == QuestionType.single_choice:
             if not self.options or len(self.options) < 2:
                 raise ValueError("Для вопроса с выбором нужно не меньше двух вариантов")
@@ -49,6 +60,8 @@ class QuestionIn(BaseModel):
 
 
 class SurveyWrite(BaseModel):
+    """Тело создания и изменения анкеты. Вопросы передаются целиком."""
+
     title: str = Field(min_length=1, max_length=200, description="Название анкеты")
     description: str = Field(min_length=1, max_length=2000, description="Описание анкеты")
     questions: list[QuestionIn] = Field(min_length=1, max_length=50, description="Список вопросов")
@@ -82,6 +95,8 @@ class SurveyWrite(BaseModel):
 
 
 class QuestionOut(BaseModel):
+    """Вопрос, уже сохранённый в анкете: у него есть id."""
+
     id: str
     text: str
     type: QuestionType
@@ -89,6 +104,8 @@ class QuestionOut(BaseModel):
 
 
 class SurveyOut(BaseModel):
+    """Анкета в ответах API. id — строковое представление ObjectId MongoDB."""
+
     id: str
     title: str
     description: str
@@ -99,6 +116,8 @@ class SurveyOut(BaseModel):
 
 
 class AnswerIn(BaseModel):
+    """Один ответ внутри отправленного заполнения."""
+
     question_id: str = Field(min_length=1, description="Идентификатор вопроса из анкеты")
     value: str = Field(min_length=1, max_length=2000, description="Текст ответа или выбранный вариант")
 
@@ -112,6 +131,8 @@ class AnswerIn(BaseModel):
 
 
 class ResponseCreate(BaseModel):
+    """Заполнение анкеты. Клиент присылает ответ на каждый вопрос."""
+
     answers: list[AnswerIn] = Field(min_length=1, description="Ответы на все вопросы анкеты")
 
     model_config = ConfigDict(
@@ -134,6 +155,8 @@ class AnswerOut(BaseModel):
 
 
 class ResponseOut(BaseModel):
+    """Сохранённое заполнение: отдельный документ со ссылкой на анкету и датой."""
+
     id: str
     survey_id: str
     submitted_at: datetime

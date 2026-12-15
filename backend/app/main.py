@@ -1,3 +1,9 @@
+"""Точка входа основного сервиса.
+
+Сервис принимает анкеты и ответы, хранит их в MongoDB и отдаёт документацию
+OpenAPI на /docs. Подсчётом вариантов занимается отдельный сервис отчётов.
+"""
+
 from contextlib import asynccontextmanager
 
 from fastapi import FastAPI
@@ -12,6 +18,7 @@ from app.utils import format_validation_error
 
 @asynccontextmanager
 async def lifespan(_: FastAPI):
+    """Открывает MongoDB при старте процесса и закрывает соединение при остановке."""
     await connect()
     yield
     await disconnect()
@@ -28,6 +35,7 @@ app = FastAPI(
     lifespan=lifespan,
 )
 
+# Браузерный клиент может быть открыт с другого адреса, поэтому запросы к API разрешены.
 app.add_middleware(
     CORSMiddleware,
     allow_origins=["*"],
@@ -41,6 +49,7 @@ app.include_router(responses.router)
 
 @app.exception_handler(RequestValidationError)
 async def validation_handler(_: object, exc: RequestValidationError) -> JSONResponse:
+    """Заменяет стандартный ответ Pydantic списком ошибок на русском языке."""
     return JSONResponse(
         status_code=422,
         content={
@@ -52,6 +61,7 @@ async def validation_handler(_: object, exc: RequestValidationError) -> JSONResp
 
 @app.get("/health", tags=["Служебное"], summary="Проверка сервиса и базы")
 async def health() -> dict:
+    """Команда ping проверяет, что соединение с MongoDB живое."""
     from app.database import get_db
 
     await get_db().command("ping")
@@ -60,4 +70,5 @@ async def health() -> dict:
 
 @app.get("/", include_in_schema=False)
 async def root() -> RedirectResponse:
+    """Корень сервиса сразу открывает Swagger UI."""
     return RedirectResponse("/docs")
