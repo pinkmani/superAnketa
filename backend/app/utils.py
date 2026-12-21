@@ -1,4 +1,4 @@
-"""Общие операции основного сервиса: идентификаторы, ошибки и вид документов."""
+# Общие операции основного сервиса: идентификаторы, ошибки и вид документов.
 
 from uuid import uuid4
 
@@ -22,16 +22,16 @@ FIELD_NAMES = {
 }
 
 
+# Переводит id из адреса в ObjectId. Кривая строка — это 400, а не 500.
 def parse_object_id(value: str, label: str = "анкеты") -> ObjectId:
-    """Переводит id из адреса в ObjectId. Кривая строка — это 400, а не 500."""
     try:
         return ObjectId(value)
     except (InvalidId, TypeError):
         raise HTTPException(status_code=400, detail=f"Некорректный идентификатор {label}")
 
 
+# Короткие английские сообщения Pydantic заменяются понятной формулировкой.
 def translate_validation_message(message: str) -> str:
-    """Короткие английские сообщения Pydantic заменяются понятной формулировкой."""
     prefix = "Value error, "
     if message.startswith(prefix):
         return message[len(prefix):]
@@ -46,8 +46,8 @@ def translate_validation_message(message: str) -> str:
     return message
 
 
+# Собирает одну строку вида «вопросы → 0 → текст: ...».
 def format_validation_error(error: dict) -> str:
-    """Собирает одну строку вида «вопросы → 0 → текст: ...»."""
     message = translate_validation_message(error.get("msg", "Некорректное значение"))
     path = [FIELD_NAMES.get(str(part), str(part)) for part in error.get("loc", []) if part not in {"body", "query"}]
     if not path:
@@ -55,11 +55,12 @@ def format_validation_error(error: dict) -> str:
     return f"{' → '.join(path)}: {message}"
 
 
+# Готовит вопросы к записи. У каждого вопроса свой id, у текста нет поля options.
+# id, text и type — строки, options — список строк.
 def build_questions(questions: list[QuestionIn]) -> list[dict]:
-    """Готовит вопросы к записи. У каждого вопроса свой id, у текста нет поля options."""
     stored: list[dict] = []
     for question in questions:
-        item = {
+        item: dict[str, str | list[str]] = {
             "id": str(uuid4()),
             "text": question.text,
             "type": question.type.value,
@@ -70,8 +71,8 @@ def build_questions(questions: list[QuestionIn]) -> list[dict]:
     return stored
 
 
+# Сравнивает состав вопросов без учёта id: текст, тип, порядок и варианты.
 def questions_unchanged(existing: list[dict], incoming: list[QuestionIn]) -> bool:
-    """Сравнивает состав вопросов без учёта id: текст, тип, порядок и варианты."""
     if len(existing) != len(incoming):
         return False
     for old, new in zip(existing, incoming):
@@ -82,8 +83,8 @@ def questions_unchanged(existing: list[dict], incoming: list[QuestionIn]) -> boo
     return True
 
 
+# Прячет внутреннее поле _id и отдаёт наружу строковый id.
 def survey_to_out(document: dict) -> dict:
-    """Прячет внутреннее поле _id и отдаёт наружу строковый id."""
     return {
         "id": str(document["_id"]),
         "title": document["title"],
@@ -95,8 +96,8 @@ def survey_to_out(document: dict) -> dict:
     }
 
 
+# То же преобразование для документа ответа.
 def response_to_out(document: dict) -> dict:
-    """То же преобразование для документа ответа."""
     return {
         "id": str(document["_id"]),
         "survey_id": document["survey_id"],

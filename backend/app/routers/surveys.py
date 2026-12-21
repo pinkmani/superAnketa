@@ -1,4 +1,4 @@
-"""Операции с анкетами: список, создание, просмотр, изменение и удаление."""
+# Операции с анкетами: список, создание, просмотр, изменение и удаление.
 
 import re
 from datetime import datetime, timezone
@@ -17,6 +17,8 @@ from app.utils import (
 router = APIRouter(prefix="/surveys", tags=["Анкеты"])
 
 
+# Ищет подстроку без учёта регистра и может оставить только заполненные анкеты.
+# re.escape не даёт символам вроде точки и скобки стать частью регулярного выражения.
 @router.get("", response_model=list[SurveyOut], summary="Список анкет")
 async def list_surveys(
     q: str | None = Query(default=None, description="Поиск по названию и описанию"),
@@ -25,10 +27,8 @@ async def list_surveys(
         description="true — только анкеты с ответами, false — только без ответов",
     ),
 ) -> list[dict]:
-    """Ищет подстроку без учёта регистра и может оставить только заполненные анкеты."""
     query: dict = {}
     if q and q.strip():
-        # re.escape не даёт символам вроде точки и скобки стать частью регулярного выражения.
         pattern = re.escape(q.strip())
         query["$or"] = [
             {"title": {"$regex": pattern, "$options": "i"}},
@@ -43,9 +43,9 @@ async def list_surveys(
     return [survey_to_out(document) async for document in cursor]
 
 
+# Кладёт анкету в коллекцию surveys. Счётчик ответов сначала равен нулю.
 @router.post("", response_model=SurveyOut, status_code=201, summary="Создать анкету")
 async def create_survey(payload: SurveyWrite) -> dict:
-    """Кладёт анкету в коллекцию surveys. Счётчик ответов сначала равен нулю."""
     now = datetime.now(timezone.utc)
     document = {
         "title": payload.title,
@@ -73,6 +73,10 @@ async def get_survey(survey_id: str) -> dict:
     return survey_to_out(document)
 
 
+# Название и описание меняются всегда.
+# Список вопросов перезаписывается только до первого заполнения.
+# Если ответы уже есть, пришедший список должен совпасть с сохранённым, иначе это 409.
+# find_one может вернуть None, если анкету успели удалить между записью и чтением.
 @router.put(
     "/{survey_id}",
     response_model=SurveyOut,
@@ -83,11 +87,6 @@ async def get_survey(survey_id: str) -> dict:
     },
 )
 async def update_survey(survey_id: str, payload: SurveyWrite) -> dict:
-    """Название и описание меняются всегда.
-
-    Список вопросов перезаписывается только до первого заполнения. Если ответы
-    уже есть, пришедший список должен совпасть с сохранённым, иначе это 409.
-    """
     database = get_db()
     oid = parse_object_id(survey_id)
     document = await database.surveys.find_one({"_id": oid})
@@ -110,9 +109,12 @@ async def update_survey(survey_id: str, payload: SurveyWrite) -> dict:
 
     await database.surveys.update_one({"_id": oid}, {"$set": changes})
     updated = await database.surveys.find_one({"_id": oid})
+    if updated is None:
+        raise HTTPException(status_code=404, detail="Анкета не найдена")
     return survey_to_out(updated)
 
 
+# Удаляет анкету и все документы ответов, которые на неё ссылаются.
 @router.delete(
     "/{survey_id}",
     status_code=204,
@@ -120,7 +122,6 @@ async def update_survey(survey_id: str, payload: SurveyWrite) -> dict:
     responses={404: {"description": "Анкета не найдена"}},
 )
 async def delete_survey(survey_id: str) -> Response:
-    """Удаляет анкету и все документы ответов, которые на неё ссылаются."""
     database = get_db()
     oid = parse_object_id(survey_id)
     document = await database.surveys.find_one({"_id": oid})

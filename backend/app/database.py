@@ -1,8 +1,6 @@
-"""Подключение к MongoDB.
-
-Motor — асинхронный клиент. Соединение одно на процесс: его открывает
-lifespan в main.py и отдают обработчикам через get_db().
-"""
+# Подключение к MongoDB.
+# Motor — асинхронный клиент. Соединение одно на процесс:
+# его открывает lifespan в main.py, обработчики берут его через get_db().
 
 import asyncio
 
@@ -20,11 +18,11 @@ def get_db() -> AsyncIOMotorDatabase:
     return db
 
 
+# Ждёт готовности базы и создаёт индексы для списков анкет и ответов.
+# Контейнер базы может подняться позже приложения, поэтому ping повторяется.
 async def connect() -> None:
-    """Ждёт готовности базы и создаёт индексы для списков анкет и ответов."""
     global client, db
     client = AsyncIOMotorClient(settings.mongo_url)
-    # Контейнер базы может подняться позже приложения, поэтому ping повторяется.
     for attempt in range(30):
         try:
             await client.admin.command("ping")

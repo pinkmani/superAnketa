@@ -1,7 +1,5 @@
-"""Сохранение и выдача ответов.
-
-Каждое заполнение — отдельный документ коллекции responses со ссылкой на анкету.
-"""
+# Сохранение и выдача ответов.
+# Каждое заполнение — отдельный документ коллекции responses со ссылкой на анкету.
 
 from datetime import datetime, timezone
 
@@ -14,12 +12,10 @@ from app.utils import parse_object_id, response_to_out
 router = APIRouter(prefix="/surveys/{survey_id}/responses", tags=["Ответы"])
 
 
+# Проверяет, что закрыты все вопросы анкеты, и раскладывает ответы в её порядке.
+# Для single_choice значение обязано быть одним из заранее заданных вариантов.
+# Повтор одного question_id и неизвестный вопрос отклоняются.
 def _normalize_answers(questions: list[dict], payload: ResponseCreate) -> list[dict]:
-    """Проверяет, что закрыты все вопросы анкеты, и раскладывает ответы в её порядке.
-
-    Для single_choice значение обязано быть одним из заранее заданных вариантов.
-    Повтор одного question_id и неизвестный вопрос отклоняются.
-    """
     if len(payload.answers) != len(questions):
         raise HTTPException(status_code=422, detail="Нужно ответить на все вопросы анкеты")
 
@@ -43,9 +39,9 @@ def _normalize_answers(questions: list[dict], payload: ResponseCreate) -> list[d
     return [{"question_id": question["id"], "value": values[question["id"]]} for question in questions]
 
 
+# Возвращает заполнения выбранной анкеты, сначала самые новые.
 @router.get("", response_model=list[ResponseOut], summary="Ответы на анкету")
 async def list_responses(survey_id: str) -> list[dict]:
-    """Возвращает заполнения выбранной анкеты, сначала самые новые."""
     database = get_db()
     survey = await database.surveys.find_one({"_id": parse_object_id(survey_id)})
     if survey is None:
@@ -54,6 +50,8 @@ async def list_responses(survey_id: str) -> list[dict]:
     return [response_to_out(document) async for document in cursor]
 
 
+# Пишет документ ответа и увеличивает response_count у анкеты.
+# После первого такого увеличения состав вопросов этой анкеты уже нельзя менять.
 @router.post(
     "",
     response_model=ResponseOut,
@@ -65,10 +63,6 @@ async def list_responses(survey_id: str) -> list[dict]:
     },
 )
 async def create_response(survey_id: str, payload: ResponseCreate) -> dict:
-    """Пишет документ ответа и увеличивает response_count у анкеты.
-
-    После первого такого увеличения состав вопросов этой анкеты уже нельзя менять.
-    """
     database = get_db()
     oid = parse_object_id(survey_id)
     survey = await database.surveys.find_one({"_id": oid})

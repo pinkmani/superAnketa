@@ -1,8 +1,6 @@
-"""Сервис отчётов.
-
-Своей базы нет. Анкету и ответы он получает у основного сервиса по HTTP
-и считает, сколько раз выбран каждый вариант в вопросах single_choice.
-"""
+# Сервис отчётов.
+# Своей базы нет. Анкету и ответы он получает у основного сервиса по HTTP
+# и считает, сколько раз выбран каждый вариант в вопросах single_choice.
 
 from contextlib import asynccontextmanager
 
@@ -14,9 +12,8 @@ from pydantic import BaseModel, Field
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
 
+# MAIN_API_URL в Compose указывает на контейнер api, не на localhost.
 class Settings(BaseSettings):
-    """MAIN_API_URL в Compose указывает на контейнер api, не на localhost."""
-
     model_config = SettingsConfigDict(extra="ignore")
 
     main_api_url: str = "http://localhost:8000"
@@ -26,24 +23,21 @@ settings = Settings()
 client: httpx.AsyncClient | None = None
 
 
+# Один вариант и число его выборов.
 class OptionCount(BaseModel):
-    """Один вариант и число его выборов."""
-
     value: str = Field(description="Вариант ответа")
     count: int = Field(description="Сколько раз его выбрали")
 
 
+# Вопрос с выбором варианта и раскладка по ответам.
 class ChoiceQuestionReport(BaseModel):
-    """Вопрос с выбором варианта и раскладка по ответам."""
-
     question_id: str
     text: str
     options: list[OptionCount]
 
 
+# Отчёт по одной анкете. Текстовые вопросы сюда не попадают.
 class SurveyReport(BaseModel):
-    """Отчёт по одной анкете. Текстовые вопросы сюда не попадают."""
-
     survey_id: str
     title: str
     response_count: int
@@ -52,9 +46,9 @@ class SurveyReport(BaseModel):
     )
 
 
+# Один HTTP-клиент на процесс: так не открывается новое соединение на каждый отчёт.
 @asynccontextmanager
 async def lifespan(_: FastAPI):
-    """Один HTTP-клиент на процесс: так не открывается новое соединение на каждый отчёт."""
     global client
     client = httpx.AsyncClient(base_url=settings.main_api_url, timeout=10)
     yield
@@ -86,8 +80,8 @@ def get_client() -> httpx.AsyncClient:
     return client
 
 
+# Читает JSON основного сервиса и переводит его сбои в ответы этого сервиса.
 async def load_json(path: str) -> object:
-    """Читает JSON основного сервиса и переводит его сбои в ответы этого сервиса."""
     try:
         response = await get_client().get(path)
     except httpx.HTTPError:
@@ -101,8 +95,8 @@ async def load_json(path: str) -> object:
     return response.json()
 
 
+# Считает выборы. Неизвестный или пустой вариант в счётчики не попадает.
 def build_report(survey: dict, responses: list[dict]) -> SurveyReport:
-    """Считает выборы. Неизвестный или пустой вариант в счётчики не попадает."""
     questions: list[ChoiceQuestionReport] = []
     for question in survey.get("questions", []):
         if question.get("type") != "single_choice":
@@ -130,6 +124,7 @@ def build_report(survey: dict, responses: list[dict]) -> SurveyReport:
     )
 
 
+# Два запроса к основному сервису: сама анкета и все её ответы.
 @app.get(
     "/reports/{survey_id}",
     response_model=SurveyReport,
@@ -140,7 +135,6 @@ def build_report(survey: dict, responses: list[dict]) -> SurveyReport:
     },
 )
 async def survey_report(survey_id: str) -> SurveyReport:
-    """Два запроса к основному сервису: сама анкета и все её ответы."""
     survey = await load_json(f"/surveys/{survey_id}")
     responses = await load_json(f"/surveys/{survey_id}/responses")
     if not isinstance(survey, dict) or not isinstance(responses, list):
@@ -148,9 +142,9 @@ async def survey_report(survey_id: str) -> SurveyReport:
     return build_report(survey, responses)
 
 
+# Живость процесса. Доступность основного сервиса здесь не проверяется.
 @app.get("/health", tags=["Служебное"], summary="Проверка сервиса отчётов")
 async def health() -> dict:
-    """Живость процесса. Доступность основного сервиса здесь не проверяется."""
     return {"status": "ok"}
 
 

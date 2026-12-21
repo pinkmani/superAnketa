@@ -1,4 +1,8 @@
+# веб-фреймворк, из него же получается Swagger
 fastapi>=0.115,<1
+# сервер, который запускает приложение
 uvicorn[standard]>=0.32,<1
+# асинхронный клиент MongoDB
 motor>=3.6,<4
+# чтение MONGO_URL и DB_NAME из окружения
 pydantic-settings>=2.6,<3

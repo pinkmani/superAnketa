@@ -1,0 +1,22 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Анкеты</title>
+  <link rel="stylesheet" href="styles.css">
+</head>
+<body>
+  <!-- шапка одна на все экраны, содержимое страницы рисует app.js -->
+  <header class="top">
+    <div>
+      <p class="brand">Анкеты</p>
+      <p class="brand-note">Составление, заполнение и отчёт</p>
+    </div>
+    <button type="button" id="home" class="button button-quiet">К списку</button>
+  </header>
+  <!-- сюда app.js подставляет список, форму или анкету -->
+  <main id="app"></main>
+  <script src="app.js"></script>
+</body>
+</html>

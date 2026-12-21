@@ -1,0 +1,219 @@
+/* цвета вынесены сюда, чтобы не править их по всему файлу */
+:root {
+  color-scheme: light;
+  --bg: #f4f1ea;
+  --paper: #fffdf8;
+  --ink: #1d1a16;
+  --muted: #6d655c;
+  --line: #e2d9cc;
+  --accent: #1f5c4d;
+  --accent-ink: #f7fbf9;
+  --danger: #8d2f2f;
+  --ok: #e7f3ec;
+  --warn: #f8ebe3;
+}
+
+* {
+  box-sizing: border-box;
+}
+
+body {
+  margin: 0;
+  min-height: 100vh;
+  background: var(--bg);
+  color: var(--ink);
+  font: 16px/1.45 "Segoe UI", sans-serif;
+}
+
+button,
+input,
+textarea,
+select {
+  font: inherit;
+}
+
+/* шапка */
+.top {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 16px;
+  padding: 20px 24px;
+  border-bottom: 1px solid var(--line);
+  background: var(--paper);
+}
+
+.brand,
+.brand-note {
+  margin: 0;
+}
+
+.brand {
+  font-size: 22px;
+  font-weight: 700;
+}
+
+.brand-note,
+.muted {
+  color: var(--muted);
+}
+
+main {
+  width: min(920px, calc(100% - 32px));
+  margin: 24px auto 48px;
+}
+
+.row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  align-items: center;
+}
+
+.spread {
+  justify-content: space-between;
+}
+
+.stack {
+  display: grid;
+  gap: 12px;
+}
+
+/* карточка анкеты и блок формы */
+.card,
+.panel {
+  background: var(--paper);
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  padding: 16px;
+}
+
+.card h2,
+.panel h2,
+.panel h3 {
+  margin: 0 0 8px;
+}
+
+/* кнопки: основная, спокойная и удаление */
+.button,
+.button-quiet,
+.button-danger {
+  border-radius: 8px;
+  padding: 8px 12px;
+  cursor: pointer;
+}
+
+.button {
+  border: 0;
+  background: var(--accent);
+  color: var(--accent-ink);
+}
+
+.button-quiet,
+.button-danger {
+  background: transparent;
+}
+
+.button-quiet {
+  border: 1px solid var(--line);
+  color: var(--ink);
+}
+
+.button-danger {
+  border: 1px solid #e4c4c4;
+  color: var(--danger);
+}
+
+input[type="text"],
+input[type="search"],
+textarea,
+select {
+  width: 100%;
+  margin-top: 4px;
+  padding: 8px 10px;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  background: #fff;
+  color: var(--ink);
+}
+
+textarea {
+  min-height: 80px;
+  resize: vertical;
+}
+
+.search input[type="search"] {
+  min-width: 240px;
+}
+
+/* сообщения об ошибке и об успехе */
+.banner {
+  padding: 12px 14px;
+  border-radius: 10px;
+  white-space: pre-wrap;
+}
+
+.banner-error {
+  background: var(--warn);
+  color: var(--danger);
+}
+
+.banner-ok {
+  background: var(--ok);
+}
+
+.question,
+fieldset {
+  margin: 0;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  padding: 12px;
+}
+
+.option-row,
+.radio,
+.bar-row,
+.answer {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+}
+
+.radio input,
+.option-row input {
+  width: auto;
+  margin: 0;
+}
+
+.option-row input {
+  flex: 1;
+}
+
+/* полоска в отчёте: ширина задаётся в app.js */
+.bar {
+  flex: 1;
+  height: 8px;
+  background: #efe8dc;
+  border-radius: 99px;
+  overflow: hidden;
+}
+
+.bar span {
+  display: block;
+  height: 100%;
+  background: var(--accent);
+}
+
+.answers,
+.report-list {
+  display: grid;
+  gap: 10px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.answer span {
+  color: var(--muted);
+  min-width: 180px;
+}
