@@ -109,6 +109,11 @@ main {
   color: var(--accent-ink);
 }
 
+button:disabled {
+  opacity: 0.6;
+  cursor: default;
+}
+
 .button-quiet,
 .button-danger {
   background: transparent;

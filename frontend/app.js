@@ -8,6 +8,8 @@ const state = {
   query: "",
   filter: "",
   editing: null,
+  // пока запрос не закончился, повторное нажатие не должно слать второй ответ
+  sending: false,
 };
 
 document.querySelector("#home").addEventListener("click", () => {
@@ -306,7 +308,7 @@ function renderSurvey(survey, responses, report, reportError, message, formError
       <form id="fill" class="stack panel" data-id="${esc(survey.id)}">
         <h2>Заполнить</h2>
         ${form}
-        <button class="button" type="submit">Отправить</button>
+        <button class="button" type="submit"${state.sending ? " disabled" : ""}>${state.sending ? "Отправка..." : "Отправить"}</button>
       </form>
       <section class="stack">
         <h2>Ответы</h2>
@@ -388,6 +390,10 @@ async function saveEditor() {
 }
 
 async function submitAnswers(form) {
+  if (state.sending) {
+    return;
+  }
+  state.sending = true;
   const id = form.dataset.id;
   const answers = [];
   // текстовые вопросы лежат в textarea с id вопроса
@@ -401,13 +407,21 @@ async function submitAnswers(form) {
     answers.push({ question_id: name.slice(2), value: checked ? checked.value : "" });
   }
   if (answers.some((answer) => !answer.value)) {
+    state.sending = false;
     await openSurvey(id, "", "Ответьте на все вопросы.");
     return;
   }
+  const button = form.querySelector("button[type=submit]");
+  if (button) {
+    button.disabled = true;
+    button.textContent = "Отправка...";
+  }
   try {
     await api(API, `/surveys/${id}/responses`, { method: "POST", body: JSON.stringify({ answers }) });
+    state.sending = false;
     await openSurvey(id, "Ответ сохранён.");
   } catch (error) {
+    state.sending = false;
     await openSurvey(id, "", error.message);
   }
 }

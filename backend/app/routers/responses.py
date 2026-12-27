@@ -40,18 +40,21 @@ def _normalize_answers(questions: list[dict], payload: ResponseCreate) -> list[d
 
 
 # Возвращает заполнения выбранной анкеты, сначала самые новые.
+# survey_id в ответах хранится как str(ObjectId), поэтому поиск идёт по той же строке.
 @router.get("", response_model=list[ResponseOut], summary="Ответы на анкету")
 async def list_responses(survey_id: str) -> list[dict]:
     database = get_db()
-    survey = await database.surveys.find_one({"_id": parse_object_id(survey_id)})
+    oid = parse_object_id(survey_id)
+    survey = await database.surveys.find_one({"_id": oid})
     if survey is None:
         raise HTTPException(status_code=404, detail="Анкета не найдена")
-    cursor = database.responses.find({"survey_id": survey_id}).sort("submitted_at", -1)
+    cursor = database.responses.find({"survey_id": str(oid)}).sort("submitted_at", -1)
     return [response_to_out(document) async for document in cursor]
 
 
 # Пишет документ ответа и увеличивает response_count у анкеты.
 # После первого такого увеличения состав вопросов этой анкеты уже нельзя менять.
+# Если счётчик не обновился, записанный ответ удаляется: иначе он останется при старом числе.
 @router.post(
     "",
     response_model=ResponseOut,
@@ -70,11 +73,17 @@ async def create_response(survey_id: str, payload: ResponseCreate) -> dict:
         raise HTTPException(status_code=404, detail="Анкета не найдена")
 
     document = {
-        "survey_id": survey_id,
+        "survey_id": str(oid),
         "submitted_at": datetime.now(timezone.utc),
         "answers": _normalize_answers(survey["questions"], payload),
     }
     result = await database.responses.insert_one(document)
-    await database.surveys.update_one({"_id": oid}, {"$inc": {"response_count": 1}})
+    try:
+        updated = await database.surveys.update_one({"_id": oid}, {"$inc": {"response_count": 1}})
+        if updated.matched_count == 0:
+            raise HTTPException(status_code=404, detail="Анкета не найдена")
+    except Exception:
+        await database.responses.delete_one({"_id": result.inserted_id})
+        raise
     document["_id"] = result.inserted_id
     return response_to_out(document)

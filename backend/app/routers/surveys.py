@@ -127,6 +127,6 @@ async def delete_survey(survey_id: str) -> Response:
     document = await database.surveys.find_one({"_id": oid})
     if document is None:
         raise HTTPException(status_code=404, detail="Анкета не найдена")
-    await database.responses.delete_many({"survey_id": survey_id})
+    await database.responses.delete_many({"survey_id": str(oid)})
     await database.surveys.delete_one({"_id": oid})
     return Response(status_code=204)
